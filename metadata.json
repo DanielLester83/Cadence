@@ -1,0 +1,6 @@
+{
+  "name": "Cadence",
+  "description": "Real-time adlib speech and podcast teleprompter coach with live redundancy heatmaps, synonym suggestions, tone and run-on detection, and SQLite lifetime word tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
