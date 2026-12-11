@@ -56,11 +56,27 @@ jobs:
           EOF
           ./gradlew :app:assembleRelease --init-script /tmp/unsigned-release.init.gradle --no-daemon
 
-      - name: Align & sign APK with repo keystore
+      - name: Align & sign APK
         run: |
           SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS=$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n 1)
-          base64 -d debug.keystore.base64 > /tmp/ci-signing.keystore
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > /tmp/ci-signing.keystore
+          elif [ -f debug.keystore ]; then
+            cp debug.keystore /tmp/ci-signing.keystore
+          else
+            rm -f /tmp/ci-signing.keystore
+            keytool -genkeypair \
+              -keystore /tmp/ci-signing.keystore \
+              -storetype PKCS12 \
+              -storepass android \
+              -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
           "$BUILD_TOOLS/zipalign" -p -f 4 \
             app/build/outputs/apk/release/app-release-unsigned.apk \
             app/build/outputs/apk/release/app-release-aligned.apk
