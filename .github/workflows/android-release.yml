@@ -5,10 +5,11 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
 
 jobs:
   build:
-    name: Build APK
+    name: Build Unsigned APK
     runs-on: ubuntu-latest
 
     steps:
@@ -20,18 +21,36 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_MANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MANAGER" ]; then
+            yes | "$SDK_MANAGER" --licenses >/dev/null 2>&1 || true
+          fi
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v6
-        with: 
-          gradle-version: '9.9.4'
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
+      - name: Build unsigned APK
+        run: |
+          chmod +x ./gradlew
+          cat << 'EOF' > /tmp/unsigned-release.init.gradle
+          allprojects { proj ->
+              proj.pluginManager.withPlugin("com.android.application") {
+                  proj.androidComponents {
+                      finalizeDsl { extension ->
+                          extension.buildTypes.getByName("release").signingConfig = null
+                      }
+                  }
+              }
+          }
+          EOF
+          ./gradlew :app:assembleRelease --init-script /tmp/unsigned-release.init.gradle --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: Karui-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Cadence-Unsigned-APK
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
