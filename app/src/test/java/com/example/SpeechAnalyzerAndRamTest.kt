@@ -115,4 +115,41 @@ class SpeechAnalyzerAndRamTest {
         )
         assertEquals(9, cursorAfterSecond)
     }
+
+    @Test
+    fun speechRecoveryPolicyOrdersGoogleServicesFirstAndClassifiesError11AsRecoverable() {
+        val ordered = com.example.domain.speech.SpeechRecoveryPolicy.orderServiceComponents(
+            listOf(
+                "com.oem.stt" to "com.oem.stt.Service",
+                "com.google.android.googlequicksearchbox" to "com.google.Recognition",
+                "com.google.android.tts" to "com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService",
+                "com.google.android.tts" to "com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService"
+            )
+        )
+        assertEquals(3, ordered.size)
+        assertEquals("com.google.android.tts", ordered.first().first)
+        assertEquals("com.oem.stt", ordered.last().first)
+
+        val strategies = com.example.domain.speech.SpeechRecoveryPolicy.buildStrategies(
+            isSystemAvailable = true,
+            isOnDeviceAvailable = true,
+            discoveredServices = ordered
+        )
+        assertEquals(com.example.domain.speech.RecognizerStrategy.DefaultSystem, strategies.first())
+        assertEquals(com.example.domain.speech.RecognizerStrategy.OnDevice, strategies.last())
+
+        assertEquals(
+            com.example.domain.speech.ErrorDisposition.RECOVERABLE_SWITCH_OR_BACKOFF,
+            com.example.domain.speech.SpeechRecoveryPolicy.classifyError(11)
+        )
+        assertEquals(
+            com.example.domain.speech.ErrorDisposition.SILENCE_RESTART,
+            com.example.domain.speech.SpeechRecoveryPolicy.classifyError(android.speech.SpeechRecognizer.ERROR_NO_MATCH)
+        )
+        assertEquals(
+            com.example.domain.speech.ErrorDisposition.FATAL,
+            com.example.domain.speech.SpeechRecoveryPolicy.classifyError(android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
+        )
+        assertTrue(com.example.domain.speech.SpeechRecoveryPolicy.backoffDelayMs(3) > com.example.domain.speech.SpeechRecoveryPolicy.backoffDelayMs(1))
+    }
 }

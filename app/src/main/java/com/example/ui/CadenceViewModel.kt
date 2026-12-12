@@ -259,7 +259,7 @@ class CadenceViewModel(application: Application) : AndroidViewModel(application)
             listenState = core.listenState,
             rmsLevel = core.rms,
             partialTranscript = core.partial,
-            recentSentences = core.sentences.takeLast(3),
+            recentSentences = core.sentences.takeLast(12),
             teleprompterMode = scriptState.mode,
             scriptRawText = scriptState.rawText,
             scriptLines = scriptState.lines,

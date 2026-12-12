@@ -221,6 +221,122 @@ fun StudioStatusHeader(
 }
 
 @Composable
+fun CompactListeningBar(
+    state: StudioUiState,
+    showToolsPanel: Boolean,
+    onToggleListening: () -> Unit,
+    onToggleToolsPanel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalCadenceColors.current
+    val pillColor by animateColorAsState(
+        targetValue = if (state.isLongPauseActive) colors.warningAccent else colors.liveAccent,
+        label = "compactMicStatusColor"
+    )
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = onToggleListening,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.alertAccent,
+                    contentColor = Color.White
+                ),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("mic_toggle_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Stop,
+                    contentDescription = stringResource(R.string.stop_listening),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.stop_listening),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(pillColor)
+                    )
+                    Text(
+                        text = if (state.isLongPauseActive) {
+                            "Pause ${String.format(Locale.US, "%.1fs", state.currentSilenceSeconds)}"
+                        } else {
+                            "${state.sessionWordCount}w • ${state.sessionWpm} wpm"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (state.isLongPauseActive) colors.warningAccent else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                LiveAudioWaveform(
+                    rmsLevel = state.rmsLevel,
+                    isListening = true,
+                    isLongPause = state.isLongPauseActive,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(14.dp)
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (showToolsPanel) {
+                    colors.primaryAccent.copy(alpha = 0.2f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant
+                },
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onToggleToolsPanel)
+                    .testTag("toggle_listening_tools")
+            ) {
+                Text(
+                    text = if (showToolsPanel) "Focus" else "Coach",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (showToolsPanel) colors.primaryAccent else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun LiveAudioWaveform(
     rmsLevel: Float,
     isListening: Boolean,

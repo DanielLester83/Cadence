@@ -1,10 +1,13 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,23 +17,35 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.analysis.SelectedWordDetail
 import com.example.domain.speech.SpeechListenState
 import com.example.ui.StudioUiState
 import com.example.ui.TeleprompterMode
+import com.example.ui.components.CompactListeningBar
 import com.example.ui.components.RehearsalAndScriptPanel
 import com.example.ui.components.StudioStatusHeader
 import com.example.ui.components.SynonymAndRephraseCoachPanel
@@ -66,12 +81,169 @@ fun StudioScreen(
     onSubmitRehearsalText: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isListening = state.listenState is SpeechListenState.Listening
+    var showToolsWhileListening by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(isListening) {
+        if (isListening) {
+            showToolsWhileListening = false
+        }
+    }
+
+    BackHandler(enabled = isListening && showToolsWhileListening) {
+        showToolsWhileListening = false
+    }
+
     BoxWithConstraints(
         modifier = modifier.fillMaxSize()
     ) {
         val isWideStudio = maxWidth >= 720.dp
 
-        if (isWideStudio) {
+        if (isListening && !showToolsWhileListening) {
+            if (isWideStudio) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1.75f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CompactListeningBar(
+                            state = state,
+                            showToolsPanel = false,
+                            onToggleListening = onToggleListening,
+                            onToggleToolsPanel = { showToolsWhileListening = true }
+                        )
+
+                        TeleprompterTranscriptCard(
+                            state = state,
+                            onSetTeleprompterMode = onSetTeleprompterMode,
+                            onJumpScriptCursor = onJumpScriptCursor,
+                            onWordClick = onWordClick,
+                            onSentenceClick = onSentenceClick,
+                            onToggleMirrorH = onToggleMirrorH,
+                            onToggleMirrorV = onToggleMirrorV,
+                            onToggleRotate180 = onToggleRotate180,
+                            onRunSample = onRunSample,
+                            expandedForListening = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        WordRedundancyPanel(
+                            words = state.redundantWords,
+                            selectedWord = state.selectedWord?.word,
+                            onWordClick = onWordClick
+                        )
+                        SynonymAndRephraseCoachPanel(
+                            state = state,
+                            onWordClick = onWordClick,
+                            onClearSelectedWord = onClearSelectedWord,
+                            onAddToBlocklist = onAddToBlocklist,
+                            onAddToAlwaysTrack = onAddToAlwaysTrack
+                        )
+                    }
+                }
+            } else {
+                // Full-screen Listening Focus on phone: Compact Stop/Waveform Bar + Full-Height Live Transcription
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CompactListeningBar(
+                        state = state,
+                        showToolsPanel = false,
+                        onToggleListening = onToggleListening,
+                        onToggleToolsPanel = { showToolsWhileListening = true }
+                    )
+
+                    TeleprompterTranscriptCard(
+                        state = state,
+                        onSetTeleprompterMode = onSetTeleprompterMode,
+                        onJumpScriptCursor = onJumpScriptCursor,
+                        onWordClick = onWordClick,
+                        onSentenceClick = onSentenceClick,
+                        onToggleMirrorH = onToggleMirrorH,
+                        onToggleMirrorV = onToggleMirrorV,
+                        onToggleRotate180 = onToggleRotate180,
+                        onRunSample = onRunSample,
+                        expandedForListening = true,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    state.selectedWord?.let { selected ->
+                        InlineSelectedWordBanner(
+                            detail = selected,
+                            onOpenCoach = { showToolsWhileListening = true },
+                            onDismiss = onClearSelectedWord
+                        )
+                    }
+                }
+            }
+        } else if (isListening) {
+            // Listening with Coach/Tools toggled open: keep CompactListeningBar pinned at top
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CompactListeningBar(
+                    state = state,
+                    showToolsPanel = true,
+                    onToggleListening = onToggleListening,
+                    onToggleToolsPanel = { showToolsWhileListening = false }
+                )
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    WordRedundancyPanel(
+                        words = state.redundantWords,
+                        selectedWord = state.selectedWord?.word,
+                        onWordClick = onWordClick
+                    )
+
+                    SynonymAndRephraseCoachPanel(
+                        state = state,
+                        onWordClick = onWordClick,
+                        onClearSelectedWord = onClearSelectedWord,
+                        onAddToBlocklist = onAddToBlocklist,
+                        onAddToAlwaysTrack = onAddToAlwaysTrack
+                    )
+
+                    RehearsalAndScriptPanel(
+                        state = state,
+                        onLoadScriptText = onLoadScriptText,
+                        onImportScriptFile = onImportScriptFile,
+                        onResetScriptCursor = onResetScriptCursor,
+                        onSimulateNextLine = onSimulateNextLine,
+                        onSubmitRehearsalText = onSubmitRehearsalText,
+                        onRunSample = onRunSample
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        } else if (isWideStudio) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -214,6 +386,65 @@ fun StudioScreen(
                 )
 
                 Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineSelectedWordBanner(
+    detail: SelectedWordDetail,
+    onOpenCoach: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalCadenceColors.current
+    val tipText = when {
+        detail.synonyms.isNotEmpty() -> "Try: ${detail.synonyms.take(3).joinToString(" • ")}"
+        detail.toneGuidance?.softerAlternatives?.isNotEmpty() == true ->
+            "Softer: ${detail.toneGuidance.softerAlternatives.take(3).joinToString(" • ")}"
+        detail.toneGuidance != null -> detail.toneGuidance.coachingNote
+        else -> "Spoken ${detail.sessionCount}x this take"
+    }
+
+    Surface(
+        onClick = onOpenCoach,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.primaryAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "\"${detail.word}\" (${detail.sessionCount}x)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.primaryAccent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = tipText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.minimumInteractiveComponentSize()
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Clear selected word tip",
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

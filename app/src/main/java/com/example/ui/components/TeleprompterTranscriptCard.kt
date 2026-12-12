@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -73,108 +75,182 @@ fun TeleprompterTranscriptCard(
     onToggleMirrorV: () -> Unit,
     onToggleRotate180: () -> Unit,
     onRunSample: (Int) -> Unit,
+    expandedForListening: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalCadenceColors.current
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (expandedForListening) Modifier.fillMaxHeight() else Modifier),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp
     ) {
         Column(
             modifier = Modifier
+                .then(if (expandedForListening) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(20.dp))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(if (expandedForListening) 12.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (expandedForListening) 8.dp else 10.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Teleprompter",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.primaryAccent
+            if (expandedForListening) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        FilterChip(
+                            selected = state.teleprompterMode == TeleprompterMode.ADLIB_ECHO,
+                            onClick = { onSetTeleprompterMode(TeleprompterMode.ADLIB_ECHO) },
+                            label = { Text("Live Speech") },
+                            modifier = Modifier.testTag("mode_adlib_echo")
+                        )
+                        FilterChip(
+                            selected = state.teleprompterMode == TeleprompterMode.SCRIPT_SYNC,
+                            onClick = { onSetTeleprompterMode(TeleprompterMode.SCRIPT_SYNC) },
+                            label = {
+                                val wordTotal = state.scriptLines.sumOf { it.words.size }
+                                Text(if (wordTotal > 0) "Script ($wordTotal)" else "Read Script")
+                            },
+                            modifier = Modifier.testTag("mode_script_sync")
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onToggleMirrorH,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("mirror_horizontal_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Flip,
+                                contentDescription = "Flip text left-to-right for teleprompter mirror",
+                                tint = if (state.settings.mirrorHorizontal) colors.warningAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = onToggleMirrorV,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("mirror_vertical_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SwapVert,
+                                contentDescription = "Flip text top-to-bottom",
+                                tint = if (state.settings.mirrorVertical) colors.warningAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = onToggleRotate180,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("rotate_180_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ScreenRotation,
+                                contentDescription = "Rotate teleprompter 180 degrees",
+                                tint = if (state.settings.rotate180) colors.warningAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Teleprompter",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.primaryAccent
+                        )
+                        Text(
+                            text = if (state.teleprompterMode == TeleprompterMode.SCRIPT_SYNC) {
+                                "Scrolls automatically as you speak • tap any word to jump"
+                            } else {
+                                "Shows your last few sentences • tap a word or badge for tips"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onToggleMirrorH,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("mirror_horizontal_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Flip,
+                                contentDescription = "Flip text left-to-right for teleprompter mirror",
+                                tint = if (state.settings.mirrorHorizontal) colors.warningAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = onToggleMirrorV,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("mirror_vertical_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SwapVert,
+                                contentDescription = "Flip text top-to-bottom",
+                                tint = if (state.settings.mirrorVertical) colors.warningAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(
+                            onClick = onToggleRotate180,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("rotate_180_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ScreenRotation,
+                                contentDescription = "Rotate teleprompter 180 degrees",
+                                tint = if (state.settings.rotate180) colors.warningAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    FilterChip(
+                        selected = state.teleprompterMode == TeleprompterMode.ADLIB_ECHO,
+                        onClick = { onSetTeleprompterMode(TeleprompterMode.ADLIB_ECHO) },
+                        label = { Text("Live Speech") },
+                        modifier = Modifier.testTag("mode_adlib_echo")
                     )
-                    Text(
-                        text = if (state.teleprompterMode == TeleprompterMode.SCRIPT_SYNC) {
-                            "Scrolls automatically as you speak • tap any word to jump"
-                        } else {
-                            "Shows your last few sentences • tap a word or badge for tips"
+                    FilterChip(
+                        selected = state.teleprompterMode == TeleprompterMode.SCRIPT_SYNC,
+                        onClick = { onSetTeleprompterMode(TeleprompterMode.SCRIPT_SYNC) },
+                        label = {
+                            val wordTotal = state.scriptLines.sumOf { it.words.size }
+                            Text(if (wordTotal > 0) "Read Script ($wordTotal words)" else "Read Script")
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        modifier = Modifier.testTag("mode_script_sync")
                     )
                 }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onToggleMirrorH,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("mirror_horizontal_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Flip,
-                            contentDescription = "Flip text left-to-right for teleprompter mirror",
-                            tint = if (state.settings.mirrorHorizontal) colors.warningAccent else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(
-                        onClick = onToggleMirrorV,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("mirror_vertical_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SwapVert,
-                            contentDescription = "Flip text top-to-bottom",
-                            tint = if (state.settings.mirrorVertical) colors.warningAccent else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(
-                        onClick = onToggleRotate180,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("rotate_180_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ScreenRotation,
-                            contentDescription = "Rotate teleprompter 180 degrees",
-                            tint = if (state.settings.rotate180) colors.warningAccent else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilterChip(
-                    selected = state.teleprompterMode == TeleprompterMode.ADLIB_ECHO,
-                    onClick = { onSetTeleprompterMode(TeleprompterMode.ADLIB_ECHO) },
-                    label = { Text("Live Speech") },
-                    modifier = Modifier.testTag("mode_adlib_echo")
-                )
-                FilterChip(
-                    selected = state.teleprompterMode == TeleprompterMode.SCRIPT_SYNC,
-                    onClick = { onSetTeleprompterMode(TeleprompterMode.SCRIPT_SYNC) },
-                    label = {
-                        val wordTotal = state.scriptLines.sumOf { it.words.size }
-                        Text(if (wordTotal > 0) "Read Script ($wordTotal words)" else "Read Script")
-                    },
-                    modifier = Modifier.testTag("mode_script_sync")
-                )
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (expandedForListening) Modifier.weight(1f) else Modifier)
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.background.copy(alpha = 0.72f))
                     .padding(14.dp)
@@ -192,6 +268,7 @@ fun TeleprompterTranscriptCard(
                         fontSizeSp = state.settings.teleprompterFontSizeSp,
                         lineHeightMultiplier = state.settings.lineHeightMultiplier,
                         partialTranscript = state.partialTranscript,
+                        expandedForListening = expandedForListening,
                         onJumpAndInspectWord = { wordIndex, normalized ->
                             onJumpScriptCursor(wordIndex)
                             onWordClick(normalized)
@@ -200,6 +277,7 @@ fun TeleprompterTranscriptCard(
                 } else {
                     AdlibEchoViewport(
                         state = state,
+                        expandedForListening = expandedForListening,
                         onWordClick = onWordClick,
                         onSentenceClick = onSentenceClick,
                         onRunSample = onRunSample
@@ -225,52 +303,119 @@ fun TeleprompterTranscriptCard(
 @Composable
 private fun AdlibEchoViewport(
     state: StudioUiState,
+    expandedForListening: Boolean,
     onWordClick: (String) -> Unit,
     onSentenceClick: (Long) -> Unit,
     onRunSample: (Int) -> Unit
 ) {
-    if (state.recentSentences.isEmpty() && state.partialTranscript.isBlank()) {
+    val displayedSentences = remember(state.recentSentences, expandedForListening) {
+        if (expandedForListening) state.recentSentences else state.recentSentences.takeLast(3)
+    }
+
+    if (displayedSentences.isEmpty() && state.partialTranscript.isBlank()) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (expandedForListening) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = if (expandedForListening) {
+                Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+            } else {
+                Arrangement.spacedBy(10.dp)
+            }
         ) {
             Text(
-                text = stringResource(R.string.empty_transcript_title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                text = if (expandedForListening) {
+                    "Listening… start speaking"
+                } else {
+                    stringResource(R.string.empty_transcript_title)
+                },
+                style = if (expandedForListening) {
+                    MaterialTheme.typography.headlineSmall
+                } else {
+                    MaterialTheme.typography.titleMedium
+                },
+                color = if (expandedForListening) {
+                    LocalCadenceColors.current.primaryAccent
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
             )
             Text(
                 text = stringResource(R.string.empty_transcript_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AssistChip(
-                    onClick = { onRunSample(0) },
-                    label = { Text("Try Podcast Example") },
-                    leadingIcon = {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                    },
-                    modifier = Modifier.testTag("sample_podcast_intro")
+            if (!expandedForListening) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AssistChip(
+                        onClick = { onRunSample(0) },
+                        label = { Text("Try Podcast Example") },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        modifier = Modifier.testTag("sample_podcast_intro")
+                    )
+                    AssistChip(
+                        onClick = { onRunSample(1) },
+                        label = { Text("Try Debate Example") },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        },
+                        modifier = Modifier.testTag("sample_heated_debate")
+                    )
+                }
+            }
+        }
+    } else if (expandedForListening) {
+        val listState = rememberLazyListState()
+        val hasPartial = state.partialTranscript.isNotBlank()
+        val totalItems = displayedSentences.size + if (hasPartial) 1 else 0
+
+        LaunchedEffect(totalItems, state.partialTranscript) {
+            if (totalItems > 0) {
+                listState.animateScrollToItem(totalItems - 1)
+            }
+        }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("live_adlib_lazy_column"),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(displayedSentences, key = { it.id }) { sentence ->
+                SentenceBlock(
+                    sentence = sentence,
+                    fontSizeSp = state.settings.teleprompterFontSizeSp,
+                    lineHeightMultiplier = state.settings.lineHeightMultiplier,
+                    isSelected = state.selectedSentence?.id == sentence.id,
+                    onWordClick = onWordClick,
+                    onSentenceClick = { onSentenceClick(sentence.id) }
                 )
-                AssistChip(
-                    onClick = { onRunSample(1) },
-                    label = { Text("Try Debate Example") },
-                    leadingIcon = {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                    },
-                    modifier = Modifier.testTag("sample_heated_debate")
-                )
+            }
+
+            if (hasPartial) {
+                item(key = "live_partial_transcript") {
+                    val colors = LocalCadenceColors.current
+                    Text(
+                        text = "${state.partialTranscript} ...",
+                        fontFamily = PlusJakartaSansFamily,
+                        fontSize = state.settings.teleprompterFontSizeSp.sp,
+                        lineHeight = (state.settings.teleprompterFontSizeSp * state.settings.lineHeightMultiplier).sp,
+                        fontStyle = FontStyle.Italic,
+                        color = colors.primaryAccent.copy(alpha = 0.92f),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
             }
         }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            state.recentSentences.forEach { sentence ->
+            displayedSentences.forEach { sentence ->
                 SentenceBlock(
                     sentence = sentence,
                     fontSizeSp = state.settings.teleprompterFontSizeSp,
@@ -303,14 +448,19 @@ private fun VoiceSyncedScriptViewport(
     fontSizeSp: Float,
     lineHeightMultiplier: Float,
     partialTranscript: String,
+    expandedForListening: Boolean,
     onJumpAndInspectWord: (Int, String) -> Unit
 ) {
     if (lines.isEmpty()) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (expandedForListening) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
                 .padding(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = if (expandedForListening) {
+                Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+            } else {
+                Arrangement.spacedBy(6.dp)
+            }
         ) {
             Text(
                 text = "No script loaded yet",
@@ -338,12 +488,21 @@ private fun VoiceSyncedScriptViewport(
         listState.animateScrollToItem(index = scrollTarget)
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        modifier = if (expandedForListening) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 170.dp, max = 280.dp)
+                .then(
+                    if (expandedForListening) {
+                        Modifier.weight(1f)
+                    } else {
+                        Modifier.heightIn(min = 170.dp, max = 280.dp)
+                    }
+                )
                 .testTag("script_sync_lazy_column"),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
